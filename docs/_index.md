@@ -1,6 +1,6 @@
 ---
 title: v1
-slogan: {{description_quoted}}
-githubUrl: https://github.com/{{owner}}/{{repository}}
+slogan: "Manage newsletters in Laravel"
+githubUrl: https://github.com/spatie/laravel-newsletter-rust
 branch: main
 ---

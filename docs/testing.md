@@ -1,9 +1,39 @@
 ---
 title: Testing
-weight: 5
+weight: 6
 ---
 
-Run these checks from the package directory:
+Every built-in driver uses Laravel's HTTP client, so tests can fake responses without contacting an email service. Keep the fake handle alive and reject stray requests:
+
+```rust,no_run
+use laravel::{http::client, testing::prelude::*};
+use serde_json::json;
+use spatie_newsletter::Newsletter;
+
+#[laravel::test]
+async fn subscribes_a_reader(app: Application) {
+    let http = client::fake()
+        .with("your-mailcoach.app/api/email-lists/*/subscribers", json!({
+            "data": {
+                "uuid": "subscriber-uuid",
+                "email_list_uuid": "list-uuid",
+                "email": "reader@example.com",
+            }
+        }))
+        .prevent_stray_requests();
+
+    let newsletter = app.resolve::<Newsletter>().await;
+    newsletter.subscribe("reader@example.com", json!({})).await.unwrap();
+
+    http.assert_sent(|request| request.data()["email"] == "reader@example.com");
+}
+```
+
+Register the provider and use test credentials and list IDs in your application's testing configuration. Fakes are isolated per application and also intercept the SDK's Laravel transport. No real API keys are needed.
+
+To disable subscription operations altogether, replace the container service with `Newsletter::new(NullDriver::default())` through `with_services` or `app.swap`.
+
+Run the package checks:
 
 ```sh
 cargo fmt --all -- --check
@@ -11,36 +41,12 @@ cargo clippy --locked --all-targets --all-features -- -D warnings
 cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 cargo doc --locked --no-deps --all-features
-cargo package --locked --list
-```
-
-Set `RUSTDOCFLAGS` to `-D warnings` when running the documentation commands. In POSIX shells, prefix each command with `RUSTDOCFLAGS='-D warnings'`. In PowerShell, first run `$env:RUSTDOCFLAGS = '-D warnings'`.
-
-README.md and all Markdown pages in docs/ participate in rustdoc tests. Setup lines prefixed with `# ` compile and execute but are hidden in rendered rustdoc. Assertions check the examples' results.
-
-Check the minimum supported Rust version:
-
-```sh
-rustup toolchain install 1.99.0 --profile minimal
-cargo +1.99.0 test --locked --all-targets --all-features
-cargo +1.99.0 test --locked --doc --all-features
-```
-
-Check security advisories:
-
-```sh
-cargo install cargo-audit --locked
+cargo package --locked --features laravel/database-sqlite
 cargo audit
 ```
 
-CI runs stable checks on Linux, macOS and Windows, and the MSRV and audit checks on Linux. An audit requires access to the RustSec advisory database.
+Set `RUSTFLAGS=-D warnings` and `RUSTDOCFLAGS=-D warnings` in CI. The SQLite feature is only needed to verify Laravel in the package archive; the library performs no database queries. Development tests enable SQLite without forcing it on consumers.
 
-## Test application
+CI covers stable Rust on Linux, macOS, and Windows, Rust 1.99.0, and Laravel Rust 0.1.0 and the newest release. The suite fakes every driver, successful and failed mutations, missing members, subscription states, option precedence, named lists, custom drivers, provider overrides, and URL encoding. Service credentials are never used.
 
-`tests/provider.rs` follows Laravel's [package testing setup](https://laravel.com/rust/docs/packages#testing-packages). Its `configure()` helper returns an `ApplicationBuilder` using `for_testing(env!("CARGO_MANIFEST_DIR"))`, registers the package provider and adds a host-owned `/host` route that injects `Service`. `create()` builds a fresh application for each `#[laravel::test(app = create)]` test.
-
-The routed requests verify that the service receives package defaults, environment settings and final application configuration. A malformed environment value must stop startup and identify the setting. Separate cases replace the package binding through `with_services` and swap it with `app.swap` before a request. Configuration assertions alone would miss a service initialized before application overrides ran.
-
-For a test with custom settings, use `#[laravel::test]` without an `Application` argument and build from `configure().with_config(...).create()` inside the test. Keep shared application setup in these helpers; do not share a booted application across tests. When tests span multiple files, move the helpers into `tests/common/mod.rs` and pass `common::create` to the macro.
-
-No database, external service or GitHub token is required. Keep Cargo.lock committed after configuration. Packaging lists the intended files without publishing; `publish = false` remains enabled.
+README and guide Rust examples are compiled by rustdoc. Self-contained configuration examples execute. Examples requiring a configured application or remote service use `no_run`; their HTTP behavior is covered by the integration suite.

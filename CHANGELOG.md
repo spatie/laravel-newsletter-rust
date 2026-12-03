@@ -1,11 +1,9 @@
 # Changelog
 
-All notable changes to `{{crate_name}}` will be documented in this file.
+All notable changes to `spatie-laravel-newsletter` will be documented in this file.
 
-## Unreleased
+## 0.1.0 - 2026-12-03
 
-- Return `Package` from the provider and require Package Tools 0.1.5. Document default-on embedded migrations and the additive `.without_migrations()` opt-out for application-owned schemas.
-- Follow Laravel's native Section/environment discovery convention while retaining lazy services and application overrides.
-- Include nested test helpers and fixtures in generated crate archives, excluding Python bytecode.
-- Use Package Tools 0.1.2 and document native resource and testing conventions in the existing v1 guides.
-- Initial development.
+- Initial release with Mailcoach, Mailchimp, MailerLite, Brevo, and null/log drivers.
+- Add named lists, custom drivers, request options, and underlying API access.
+- Integrate Laravel providers, typed configuration, dependency injection, HTTP fakes, and the Mailcoach SDK.

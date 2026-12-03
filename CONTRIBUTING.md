@@ -6,6 +6,4 @@ For Rust changes, run the commands in [docs/testing.md](docs/testing.md). Includ
 
 Keep Cargo.lock committed, including for this library, to make CI and advisory checks reproducible.
 
-Registry publication is disabled. Use lists rather than wide documentation tables; do not add compatibility or parity pages.
-
 For registry setup and authorized patch releases, see [releasing](docs/releasing.md).
