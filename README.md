@@ -13,6 +13,10 @@
 
 This package provides an easy way to integrate subscriptions to email lists of various email services.
 
+```rust
+newsletter.subscribe("rincewind@discworld.com").await?;
+```
+
 Currently this package supports:
 
 - [Mailcoach](https://mailcoach.app) (built by us :-))
@@ -20,7 +24,7 @@ Currently this package supports:
 - [MailerLite](https://mailerlite.com)
 - [Brevo](https://brevo.com)
 
-Register its provider, configure your lists, and inject `Newsletter` into handlers or services. Custom drivers can implement the same contract. All built-in drivers use Laravel's HTTP client, including the [Mailcoach SDK](https://github.com/spatie/laravel-mailcoach-sdk-rust).
+Register its provider, configure your lists, and inject `Newsletter` into handlers or services.
 
 ## Support us
 
@@ -32,7 +36,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.99+ and Laravel Rust `>=0.1.0, <1.0`. Laravel and package-tools are required dependencies; database and frontend features are not enabled by this library.
+Requires Rust 1.99+ and Laravel Rust `>=0.1.0, <1.0`.
 
 ```sh
 cargo add spatie-laravel-newsletter
@@ -41,46 +45,48 @@ cargo add spatie-laravel-newsletter
 Register the provider in `src/app.rs`:
 
 ```rust
-# use laravel::Application;
-# fn main() {
-Application::configure()
+laravel::Application::configure()
     .with_providers(|providers| {
         providers.add(spatie_newsletter::service_provider());
     });
-# }
 ```
 
-Set `NEWSLETTER_DRIVER`, `NEWSLETTER_API_KEY`, and `NEWSLETTER_LIST_ID` in your application's `.env`. Mailcoach, the default driver, also needs `NEWSLETTER_ENDPOINT`. See [installation and setup](https://spatie.be/docs/laravel-newsletter-rust/v1/installation-and-setup) for credentials, named lists, and transport settings.
+Set `NEWSLETTER_DRIVER`, `NEWSLETTER_API_KEY`, and `NEWSLETTER_LIST_ID` in your application's `.env`. Mailcoach, the default driver, also needs `NEWSLETTER_ENDPOINT`. See [installation and setup](https://spatie.be/docs/laravel-newsletter-rust/v1/installation-and-setup) for credentials and named lists.
 
 ## Usage
 
-```rust,no_run
-use laravel::container::Inject;
-use serde_json::json;
-use spatie_newsletter::Newsletter;
+Inject `spatie_newsletter::Newsletter` into your handler using `Inject<Newsletter>`. You can subscribe an email address like this:
 
-pub async fn store(newsletter: Inject<Newsletter>) -> laravel::Result<()> {
-    newsletter.subscribe("rincewind@discworld.com", json!({
-        "first_name": "Rince",
-        "last_name": "Wind",
-    })).await?;
-
-    newsletter.list("authors")
-        .subscribe_or_update("nanny.ogg@discworld.com", json!({}))
-        .await?;
-
-    newsletter.unsubscribe("the.luggage@discworld.com").await?;
-    Ok(())
-}
+```rust
+newsletter.subscribe("rincewind@discworld.com").await?;
 ```
 
-The second argument contains Mailcoach attributes, Mailchimp merge fields, MailerLite fields, or Brevo attributes. Use `subscribe_with_options` and `subscribe_or_update_with_options` for additional API fields.
+Let's unsubscribe someone:
 
-`get_member` returns `Result<Option<serde_json::Value>, Error>`. `has_member` checks membership, while `is_subscribed` checks subscription state. Errors are returned directly rather than stored as shared mutable "last error" state. Never treat an API failure as proof that someone is absent.
+```rust
+newsletter.unsubscribe("the.luggage@discworld.com").await?;
+```
+
+For Mailcoach, you can pass extra attributes with `subscribe_with_attributes`:
+
+```rust
+use serde_json::json;
+
+newsletter.subscribe_with_attributes("rincewind@discworld.com", json!({
+    "first_name": "Rince",
+    "last_name": "Wind",
+})).await?;
+```
+
+You can also subscribe or update someone on a specific list:
+
+```rust
+newsletter.list("authors").subscribe_or_update("nanny.ogg@discworld.com").await?;
+```
+
+Use `subscribe_or_update_with_attributes` to include subscriber fields, or the `*_with_options` methods for additional API fields. See [usage](https://spatie.be/docs/laravel-newsletter-rust/v1/usage) for examples for each service. Never treat an API failure as proof that someone is absent.
 
 Deleting loses subscriber history. Prefer `unsubscribe` when you want to stop sending email. Brevo deletion is account-wide; MailerLite unsubscription without an explicit list is also account-wide. See [usage](https://spatie.be/docs/laravel-newsletter-rust/v1/usage) before using either operation.
-
-For extra operations, `newsletter.mailcoach()` exposes the Mailcoach SDK and `newsletter.api()` exposes the authenticated HTTP request template for the other services.
 
 ## Documentation
 
@@ -93,7 +99,7 @@ cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 ```
 
-Tests fake HTTP for every driver, including failure responses, confirmation states, list isolation, and Laravel provider overrides. CI covers Linux, macOS, Windows, Rust 1.99.0, and the oldest and newest supported Laravel Rust. No service credentials are needed. See [testing](docs/testing.md).
+No service credentials are needed. See [testing](docs/testing.md) for application tests and [CONTRIBUTING](CONTRIBUTING.md) for package checks.
 
 ## Changelog
 

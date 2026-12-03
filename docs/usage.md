@@ -6,40 +6,97 @@ weight: 4
 After installing the package and filling in the configuration, inject `Newsletter` into your handler or service:
 
 ```rust,no_run
-use laravel::container::Inject;
-use serde_json::json;
+use laravel::prelude::*;
 use spatie_newsletter::Newsletter;
 
 pub async fn store(newsletter: Inject<Newsletter>) -> laravel::Result<()> {
-    newsletter.subscribe("rincewind@discworld.com", json!({})).await?;
+    newsletter.subscribe("rincewind@discworld.com").await?;
     Ok(())
 }
 ```
 
 ### Subscribing, updating and unsubscribing
 
-The second argument contains subscriber properties. For Mailcoach, pass `first_name` and `last_name`. For Mailchimp, pass merge fields such as `FNAME` and `LNAME`. For MailerLite, pass fields such as `name` and `last_name`. For Brevo, use existing attributes such as `FIRSTNAME`.
+Subscribing an email address can be done like this:
 
 ```rust,no_run
 # async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
-# use serde_json::json;
-newsletter.subscribe("rincewind@discworld.com", json!({
-    "first_name": "Rince",
-    "last_name": "Wind",
-})).await?;
+newsletter.subscribe("rincewind@discworld.com").await?;
+# Ok(())
+# }
+```
 
-newsletter.list("authors")
-    .subscribe_or_update("nanny.ogg@discworld.com", json!({}))
-    .await?;
+Let's unsubscribe someone:
 
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
 newsletter.unsubscribe("the.luggage@discworld.com").await?;
 # Ok(())
 # }
 ```
 
-`subscribe_or_update` creates a subscriber or updates an existing member. Mailcoach first looks up the email and only creates when that lookup succeeds and finds no member. An authentication, validation, or transport error is not a reason to try a different mutation. Updating an existing Mailcoach subscriber does not resubscribe them; use the underlying SDK's explicit resubscribe operation when that is intended.
+For Mailcoach, you can pass extra attributes with `subscribe_with_attributes`:
 
-You can pass additional API fields with `subscribe_with_options` or `subscribe_or_update_with_options`. For Mailchimp interests:
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+use serde_json::json;
+
+newsletter.subscribe_with_attributes("rincewind@discworld.com", json!({
+    "first_name": "Rince", "last_name": "Wind",
+})).await?;
+# Ok(())
+# }
+```
+
+For Mailchimp, pass merge variables:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+# use serde_json::json;
+newsletter.subscribe_with_attributes("rincewind@discworld.com", json!({
+    "FNAME": "Rince", "LNAME": "Wind",
+})).await?;
+# Ok(())
+# }
+```
+
+For MailerLite, pass subscriber fields:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+# use serde_json::json;
+newsletter.subscribe_with_attributes("rincewind@discworld.com", json!({
+    "name": "Rince", "last_name": "Wind",
+})).await?;
+# Ok(())
+# }
+```
+
+For Brevo, use existing contact attributes such as `FIRSTNAME`.
+
+You can subscribe someone to a specific list by passing a list name:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+newsletter.list("authors").subscribe("rincewind@discworld.com").await?;
+# Ok(())
+# }
+```
+
+This is the name of a list you configured during setup. Selecting a list does not change the default for other calls.
+
+You can also subscribe or update someone:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+newsletter.subscribe_or_update("nanny.ogg@discworld.com").await?;
+# Ok(())
+# }
+```
+
+Use `subscribe_or_update_with_attributes` to include subscriber fields. Updating an existing Mailcoach subscriber does not resubscribe them; use the underlying SDK's explicit resubscribe operation when that is intended. A failed member lookup returns an error, not a reason to create a new subscriber.
+
+For Mailchimp, you can subscribe someone to interests using additional options:
 
 ```rust,no_run
 # async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
@@ -53,9 +110,29 @@ newsletter.list("authors").subscribe_or_update_with_options(
 # }
 ```
 
-Use `false` to remove an interest. Mailchimp's `subscribe_pending(email, properties)` sets `status` to `pending` to request confirmation. `subscribe_pending_with_options` accepts additional API fields while keeping that pending status. Other live drivers return an error for these Mailchimp-only operations.
+Use `false` to remove an interest. `subscribe_with_options` accepts additional API fields when creating a subscriber.
 
-For MailerLite, `newsletter.list("authors").unsubscribe(email)` removes only that group. **Without an explicit list, `newsletter.unsubscribe(email)` marks the subscriber as unsubscribed across the account.** Both operations first require membership in the selected or default group.
+To ask Mailchimp to send double opt-in confirmation:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+newsletter.subscribe_pending("rincewind@discworld.com").await?;
+# Ok(())
+# }
+```
+
+Use `subscribe_pending_with_attributes` for subscriber fields or `subscribe_pending_with_options` for additional API fields. Both keep the status `pending`. Other live drivers return an error for these Mailchimp-only operations.
+
+Here's how to unsubscribe someone from a specific list:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+newsletter.list("authors").unsubscribe("rincewind@discworld.com").await?;
+# Ok(())
+# }
+```
+
+For MailerLite, passing a list name removes only that group. **Without an explicit list, `newsletter.unsubscribe(email)` marks the subscriber as unsubscribed across the account.** Both operations require membership in the selected or default group.
 
 For Brevo, unsubscribing removes the contact from only the selected or default list. It does not globally blocklist the contact. Subscribe, update, and unsubscribe refresh the contact afterward; a failed refresh returns an error even when the mutation already succeeded. Check the remote state before retrying.
 
@@ -74,26 +151,46 @@ newsletter.delete("rincewind@discworld.com").await?;
 
 ### Getting subscriber info
 
+You can get information on a subscriber with `get_member`:
+
 ```rust,no_run
 # async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
 let member = newsletter.get_member("lord.vetinari@discworld.com").await?;
-let exists = newsletter.has_member("nanny.ogg@discworld.com").await?;
-let subscribed = newsletter.is_subscribed("lord.vetinari@discworld.com").await?;
-# let _ = (member, exists, subscribed);
+# let _ = member;
 # Ok(())
 # }
 ```
 
-Member data is a `serde_json::Value` containing provider fields. `get_member` returns `None` when a member is absent or belongs to a different selected group or list. HTTP 404 means absence for Mailchimp, MailerLite, and Brevo; Mailcoach uses a successful empty filtered page. Other HTTP failures, invalid JSON, and connection failures return `Error`.
+Member data is a `serde_json::Value` containing provider fields. `get_member` returns `Ok(None)` when a member is absent or belongs to a different selected group or list. API failures, invalid JSON, and connection failures return `Error`. Never treat a failed lookup as proof that someone is absent.
 
-`has_member` includes pending and unsubscribed members. `is_subscribed` checks Mailchimp's `subscribed` status, MailerLite's `active` status, or Mailcoach's confirmation and unsubscription timestamps. For Brevo it also checks email blocklisting and list-specific unsubscriptions.
+There's also a convenient method to check membership, including pending and unsubscribed members:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+let exists = newsletter.has_member("nanny.ogg@discworld.com").await?;
+# let _ = exists;
+# Ok(())
+# }
+```
+
+You can check whether someone is currently subscribed:
+
+```rust,no_run
+# async fn example(newsletter: spatie_newsletter::Newsletter) -> Result<(), spatie_newsletter::Error> {
+let subscribed = newsletter.is_subscribed("lord.vetinari@discworld.com").await?;
+# let _ = subscribed;
+# Ok(())
+# }
+```
+
+`is_subscribed` checks Mailchimp's `subscribed` status, MailerLite's `active` status, or Mailcoach's confirmation and unsubscription timestamps. For Brevo it also checks email blocklisting and list-specific unsubscriptions.
 
 ### Need something else?
 
-`newsletter.mailcoach()` returns the underlying Mailcoach SDK. `newsletter.api()` returns the authenticated `PendingRequest` for Mailchimp, MailerLite, or Brevo. Both return `Option` because custom and null drivers may have neither API. Use relative paths without a leading slash when extending an API base.
+`newsletter.mailcoach()` returns the underlying Mailcoach SDK. `newsletter.api()` returns the authenticated HTTP client for Mailchimp, MailerLite, or Brevo. Both return `Option` because custom and null drivers may have neither API. Use relative paths without a leading slash when extending an API base.
 
 `newsletter.list("authors").get_members(parameters)` lists Mailchimp members and accepts pagination, filters, and other API query parameters.
 
-Errors are returned as `Result`, not stored in a shared "last error" field. Match `Error::Api { status, body }` for HTTP drivers or `Error::Mailcoach` for SDK errors. Raw bodies may contain personal data; don't log them indiscriminately.
+Match `Error::Api { status, body }` for HTTP errors or `Error::Mailcoach` for SDK errors. Raw bodies may contain personal data; don't log them indiscriminately.
 
 See [custom drivers](custom-drivers.md) to replace the integration itself.

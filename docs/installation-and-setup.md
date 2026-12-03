@@ -3,7 +3,7 @@ title: Installation and setup
 weight: 3
 ---
 
-This package requires Rust 1.99+ and Laravel Rust. The supported Laravel range is `>=0.1.0, <1.0`; package-tools uses `>=0.1.5, <1.0`. Both are required dependencies. No database or frontend features are enabled by the library.
+This package requires Rust 1.99+ and Laravel Rust `>=0.1.0, <1.0`.
 
 You can install this package using Cargo:
 
@@ -23,8 +23,6 @@ Application::configure()
 # }
 ```
 
-The provider registers environment-backed defaults and an injectable `Newsletter` singleton through `spatie-laravel-package-tools`. Application configuration always runs after package defaults. The singleton reads the final configuration when first resolved.
-
 Set these values in `.env`:
 
 ```dotenv
@@ -34,7 +32,7 @@ NEWSLETTER_ENDPOINT=https://your-mailcoach.app
 NEWSLETTER_LIST_ID=your-email-list-uuid
 ```
 
-`NEWSLETTER_DEFAULT_LIST_NAME` defaults to `subscribers`. `NEWSLETTER_TIMEOUT` is a positive integer in seconds and defaults to `30`. Invalid numeric environment values stop startup. Missing credentials and invalid driver settings are reported when the service is first resolved, not while registering the provider.
+`NEWSLETTER_DEFAULT_LIST_NAME` defaults to `subscribers`. `NEWSLETTER_TIMEOUT` is a positive integer in seconds and defaults to `30`. Invalid numeric environment values stop startup. Missing credentials and invalid driver settings are reported when the service is first used.
 
 ### Lists
 
@@ -58,13 +56,13 @@ let app = Application::configure()
 # assert_eq!(app.config().section::<Config>().find_list("").unwrap().id, "author-list-id");
 ```
 
-Select one with `newsletter.list("authors")`. This returns a cheap clone and does not change the singleton's default list. An empty name uses `default_list_name`. Unknown list names and blank list identifiers return errors. `NewsletterList.properties` and `DriverArguments.options` retain arbitrary settings for custom drivers.
+Select one with `newsletter.list("authors")`. This does not change the default for other calls. Unknown list names and blank list identifiers return errors.
 
 ### Using Mailcoach
 
 Provide the API key, endpoint, and email list UUID. You'll find the API key and endpoint in the [Mailcoach](https://mailcoach.app) settings screen. The list UUID is on the settings screen of an email list.
 
-The Mailcoach SDK is included. The driver uses `Mailcoach::with_laravel`, so Laravel's HTTP fakes intercept every request. Confirmation remains a server decision; the driver does not silently bypass double opt-in. Use `subscribe_with_options` to explicitly pass API fields such as `skip_confirmation`.
+The Mailcoach SDK is included. Mailcoach decides whether confirmation is required; the driver does not bypass double opt-in. Use `subscribe_with_options` to explicitly pass API fields such as `skip_confirmation`.
 
 ### Using Mailchimp
 
@@ -84,14 +82,8 @@ Set `NEWSLETTER_DRIVER=brevo`. The API key is in the Brevo dashboard under SMTP 
 
 Pass existing Brevo contact attributes using their uppercase names, for example `FIRSTNAME`. `subscribe` creates a contact and fails if it already exists; `subscribe_or_update` also updates existing contacts. Options such as `smsBlacklisted` are forwarded, but cannot override the email, attributes, selected list, or create/update mode. Existing email blocklisting is not automatically cleared.
 
-### Transport customization
-
-Set `Config.driver_arguments.timeout` to a `Duration`. For Mailchimp, MailerLite, and Brevo, `driver_arguments.request` can replace the authenticated `PendingRequest` template entirely. Supply authentication, headers, timeout, and transport policy on your replacement; internal requests still use the configured endpoint. This supports Laravel client hooks, proxies, custom certificates, and application-owned clients.
-
-For Mailcoach, construct a `MailcoachDriver::with_api(config, api)` with your SDK client and set `Config.custom_driver`. Use the SDK's Laravel transport if you want Laravel HTTP fakes and tracing.
-
-Built-in transports disable redirects and automatic retries to avoid forwarding credentials or repeating mutations. A custom transport owns those decisions. Do not log raw requests or response bodies; Brevo's custom `api-key` header and subscriber data can contain secrets or personal data.
-
 ### Disabling API calls
 
 Set `NEWSLETTER_DRIVER=null` or `NEWSLETTER_DRIVER=log` to prevent API calls. The log driver writes operation names at debug level without email addresses or attributes. Mutations succeed without changing anything; member lookups return `None`, and membership checks return `false`. Neither mode requires credentials or list configuration.
+
+See [custom drivers](custom-drivers.md) to replace a driver or customize its HTTP transport.

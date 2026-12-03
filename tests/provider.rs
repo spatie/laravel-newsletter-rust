@@ -23,7 +23,10 @@ fn configure() -> ApplicationBuilder {
                     "/subscribe",
                     async |newsletter: Inject<Newsletter>| -> laravel::Result<String> {
                         Ok(newsletter
-                            .subscribe("rincewind@discworld.com", json!({"first_name": "Rince"}))
+                            .subscribe_with_attributes(
+                                "rincewind@discworld.com",
+                                json!({"first_name": "Rince"}),
+                            )
                             .await?
                             .to_string())
                     },

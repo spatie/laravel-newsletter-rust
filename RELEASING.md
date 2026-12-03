@@ -1,7 +1,4 @@
----
-title: Releasing
-weight: 8
----
+# Releasing
 
 ## Registry and GitHub setup
 

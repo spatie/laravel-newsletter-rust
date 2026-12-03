@@ -16,6 +16,32 @@ fn collect_pages(directory: &Path, pages: &mut Vec<std::path::PathBuf>) -> io::R
 
 fn main() -> io::Result<()> {
     println!("cargo:rerun-if-changed=docs");
+    println!("cargo:rerun-if-changed=README.md");
+    let output = env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR");
+    let output = Path::new(&output);
+
+    // Keep executable setup out of the README rendered by GitHub.
+    let readme = fs::read_to_string("README.md")?;
+    let mut tested_readme = String::new();
+    let mut rust_block = false;
+    for line in readme.lines() {
+        if line == "```" && rust_block {
+            tested_readme.push_str("# Ok(())\n# }\n");
+            rust_block = false;
+        }
+        tested_readme.push_str(line);
+        tested_readme.push('\n');
+        if line == "```rust" {
+            rust_block = true;
+            tested_readme.push_str(
+                "# #[tokio::main]\n\
+                 # async fn main() -> Result<(), spatie_newsletter::Error> {\n\
+                 # let newsletter = spatie_newsletter::Newsletter::new(spatie_newsletter::NullDriver::default());\n",
+            );
+        }
+    }
+    fs::write(output.join("readme.md"), tested_readme)?;
+
     let mut pages = Vec::new();
     collect_pages(Path::new("docs"), &mut pages)?;
     pages.sort();
@@ -32,8 +58,5 @@ fn main() -> io::Result<()> {
             ))?
         ));
     }
-    fs::write(
-        Path::new(&env::var_os("OUT_DIR").expect("Cargo sets OUT_DIR")).join("documentation.rs"),
-        tests,
-    )
+    fs::write(output.join("documentation.rs"), tests)
 }

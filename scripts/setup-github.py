@@ -182,7 +182,7 @@ def main():
         f"   Owner: {owner}; repository: {repository}; workflow: release.yml; environment: release."
     )
     print(
-        "4. Future authorized releases must be the next stable patch on main. The generated workflow rejects major/minor bumps. See docs/releasing.md."
+        "4. Future authorized releases must be the next stable patch on main. The generated workflow rejects major/minor bumps. See RELEASING.md."
     )
     return status
 
