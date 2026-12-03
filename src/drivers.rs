@@ -69,8 +69,7 @@ impl Driver for MailcoachDriver {
         list: &str,
         options: Value,
     ) -> Result<Value, Error> {
-        let mut attributes = self.attributes(email, properties, list, options)?;
-        attributes["strict"] = json!(true);
+        let attributes = self.attributes(email, properties, list, options)?;
         Ok(serde_json::to_value(
             self.api
                 .create_subscriber(&self.config.find_list(list)?.id, &attributes)

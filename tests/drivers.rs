@@ -401,13 +401,17 @@ async fn mailcoach_uses_the_sdk_laravel_transport_and_preserves_attributes(_app:
             .subscribe_with_options(
                 "jane+tag@example.com",
                 json!({"first_name": "Jane", "email": "wrong"}),
-                json!({"tags": ["author"], "email_list_uuid": "wrong"})
+                json!({"tags": ["author"], "email_list_uuid": "wrong", "strict": false})
             )
             .await
             .unwrap()["uuid"],
         "subscriber-uuid"
     );
-    http.assert_sent(|request| request.has_header("authorization", "Bearer test-us7") && request.data() == json!({"email": "jane+tag@example.com", "email_list_uuid": "73", "first_name": "Jane", "tags": ["author"], "strict": true}));
+    http.assert_sent(|request| request.has_header("authorization", "Bearer test-us7"));
+    assert_eq!(
+        http.sent()[0].data(),
+        json!({"email": "jane+tag@example.com", "email_list_uuid": "73", "first_name": "Jane", "tags": ["author"], "strict": false})
+    );
 }
 
 #[laravel::test(app = create)]
