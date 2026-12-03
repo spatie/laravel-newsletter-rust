@@ -43,6 +43,45 @@ fn page(members: Vec<Value>) -> Value {
 }
 
 #[laravel::test(app = create)]
+async fn email_only_subscriptions_preserve_list_selection_and_confirmation(_app: Application) {
+    let http = client::fake()
+        .with(
+            "newsletter.test/api/lists/*/members",
+            json!({"id": "created"}),
+        )
+        .prevent_stray_requests();
+    let service = newsletter("mailchimp");
+
+    service
+        .list("authors")
+        .subscribe_pending("pending@example.com")
+        .await
+        .unwrap();
+    service.subscribe("reader@example.com").await.unwrap();
+    service
+        .list("authors")
+        .subscribe_pending_with_attributes("author@example.com", json!({"FNAME": "Agnes"}))
+        .await
+        .unwrap();
+
+    http.assert_sent(|request| {
+        request.url().ends_with("lists/73/members")
+            && request.data()
+                == json!({"email_address": "pending@example.com", "status": "pending", "email_type": "html"})
+    });
+    http.assert_sent(|request| {
+        request.url().ends_with("lists/42/members")
+            && request.data()
+                == json!({"email_address": "reader@example.com", "status": "subscribed", "email_type": "html"})
+    });
+    http.assert_sent(|request| {
+        request.url().ends_with("lists/73/members")
+            && request.data() == json!({"email_address": "author@example.com", "status": "pending", "email_type": "html", "merge_fields": {"FNAME": "Agnes"}})
+    });
+    http.assert_sent_count(3);
+}
+
+#[laravel::test(app = create)]
 async fn mailchimp_subscribes_with_merge_fields_options_and_default_list(_app: Application) {
     let http = client::fake()
         .with(
@@ -74,7 +113,7 @@ async fn mailchimp_upsert_hashes_lowercase_email_and_uses_named_list(_app: Appli
     assert_eq!(
         service
             .list("authors")
-            .subscribe_or_update("TEST@example.com", json!({}))
+            .subscribe_or_update("TEST@example.com")
             .await
             .unwrap()["id"],
         "updated"
@@ -175,7 +214,7 @@ async fn mailerlite_creates_or_updates_with_group_fields_and_option_overrides(_a
     let service = newsletter("mailerlite").list("authors");
     assert_eq!(
         service
-            .subscribe("jane@example.com", json!({"name": "Jane"}))
+            .subscribe_with_attributes("jane@example.com", json!({"name": "Jane"}))
             .await
             .unwrap()["id"],
         "member-9"
@@ -299,7 +338,7 @@ async fn brevo_update_explicitly_enables_updates_without_clearing_blocklisting(_
         .with("newsletter.test/api/contacts", 204)
         .prevent_stray_requests();
     newsletter("brevo")
-        .subscribe_or_update("jane@example.com", json!({}))
+        .subscribe_or_update("jane@example.com")
         .await
         .unwrap();
     http.assert_sent(|request| {
@@ -379,7 +418,7 @@ async fn brevo_failed_removal_and_failed_refresh_are_not_success(_app: Applicati
         Err(Error::Response(_))
     ));
     assert!(matches!(
-        service.subscribe("jane@example.com", json!({})).await,
+        service.subscribe("jane@example.com").await,
         Err(Error::Api { status: 503, .. })
     ));
     http.assert_sent_count(3);
@@ -427,7 +466,7 @@ async fn mailcoach_upsert_updates_an_existing_subscriber(_app: Application) {
         )
         .prevent_stray_requests();
     newsletter("mailcoach")
-        .subscribe_or_update("jane+tag@example.com", json!({"first_name": "Janet"}))
+        .subscribe_or_update_with_attributes("jane+tag@example.com", json!({"first_name": "Janet"}))
         .await
         .unwrap();
     http.assert_sent(|request| {
@@ -453,7 +492,7 @@ async fn mailcoach_upsert_creates_only_when_the_lookup_succeeds_and_is_empty(_ap
         )
         .prevent_stray_requests();
     newsletter("mailcoach")
-        .subscribe_or_update("jane+tag@example.com", json!({}))
+        .subscribe_or_update("jane+tag@example.com")
         .await
         .unwrap();
     http.assert_sent(|request| {
@@ -469,9 +508,7 @@ async fn mailcoach_errors_do_not_trigger_unrelated_update_requests(_app: Applica
         .prevent_stray_requests();
     let service = newsletter("mailcoach");
     assert!(matches!(
-        service
-            .subscribe_or_update("jane@example.com", json!({}))
-            .await,
+        service.subscribe_or_update("jane@example.com").await,
         Err(Error::Mailcoach(_))
     ));
     http.assert_sent_count(1);
@@ -534,7 +571,7 @@ async fn missing_members_are_not_errors_but_api_failures_are(_app: Application) 
             Err(Error::Api { status: 401, .. })
         ));
         assert!(matches!(
-            service.subscribe("jane@example.com", json!({})).await,
+            service.subscribe("jane@example.com").await,
             Err(Error::Api { status: 429, .. })
         ));
         http.assert_sent_count(3);
@@ -569,14 +606,11 @@ async fn null_and_log_drivers_never_make_http_calls(_app: Application) {
         })
         .unwrap();
         assert_eq!(
-            service
-                .subscribe("jane@example.com", json!({}))
-                .await
-                .unwrap(),
+            service.subscribe("jane@example.com").await.unwrap(),
             Value::Null
         );
         service
-            .subscribe_or_update("jane@example.com", json!({}))
+            .subscribe_or_update("jane@example.com")
             .await
             .unwrap();
         service.unsubscribe("jane@example.com").await.unwrap();
@@ -593,9 +627,7 @@ async fn mailchimp_only_operations_reject_unsupported_live_drivers(_app: Applica
     for driver in ["mailcoach", "mailerlite", "brevo"] {
         let service = newsletter(driver);
         assert!(matches!(
-            service
-                .subscribe_pending("jane@example.com", json!({}))
-                .await,
+            service.subscribe_pending("jane@example.com").await,
             Err(Error::Configuration(_))
         ));
         assert!(matches!(
@@ -623,7 +655,7 @@ async fn applications_can_replace_the_authenticated_request_template(_app: Appli
     );
     let member = Newsletter::from_config(&settings)
         .unwrap()
-        .subscribe("jane@example.com", json!({}))
+        .subscribe("jane@example.com")
         .await
         .unwrap();
     assert_eq!(member["id"], "custom-transport");
@@ -644,7 +676,7 @@ async fn invalid_configuration_fails_before_sending_a_request(_app: Application)
         assert!(
             Newsletter::from_config(&settings)
                 .unwrap()
-                .subscribe("jane@example.com", json!({}))
+                .subscribe("jane@example.com")
                 .await
                 .is_err()
         );
@@ -668,7 +700,7 @@ async fn invalid_configuration_fails_before_sending_a_request(_app: Application)
     );
     assert!(
         newsletter("mailchimp")
-            .subscribe("jane@example.com", json!([]))
+            .subscribe_with_attributes("jane@example.com", json!([]))
             .await
             .is_err()
     );

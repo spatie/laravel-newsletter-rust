@@ -1,4 +1,4 @@
-#![doc = include_str!("../README.md")]
+#![doc = include_str!(concat!(env!("OUT_DIR"), "/readme.md"))]
 
 mod config;
 mod drivers;
@@ -149,8 +149,17 @@ impl Newsletter {
         }
     }
 
-    /// Subscribe using an empty set of provider-specific options.
-    pub async fn subscribe(&self, email: &str, properties: Value) -> Result<Value, Error> {
+    /// Subscribe an email address without additional attributes.
+    pub async fn subscribe(&self, email: &str) -> Result<Value, Error> {
+        self.subscribe_with_attributes(email, json!({})).await
+    }
+
+    /// Subscribe with provider-specific subscriber attributes.
+    pub async fn subscribe_with_attributes(
+        &self,
+        email: &str,
+        properties: Value,
+    ) -> Result<Value, Error> {
         self.subscribe_with_options(email, properties, json!({}))
             .await
     }
@@ -167,8 +176,14 @@ impl Newsletter {
             .await
     }
 
-    /// Subscribe or update using an empty set of provider-specific options.
-    pub async fn subscribe_or_update(
+    /// Subscribe or update an email address without additional attributes.
+    pub async fn subscribe_or_update(&self, email: &str) -> Result<Value, Error> {
+        self.subscribe_or_update_with_attributes(email, json!({}))
+            .await
+    }
+
+    /// Subscribe or update with provider-specific subscriber attributes.
+    pub async fn subscribe_or_update_with_attributes(
         &self,
         email: &str,
         properties: Value,
@@ -189,8 +204,18 @@ impl Newsletter {
             .await
     }
 
-    /// Ask Mailchimp to send double opt-in confirmation.
-    pub async fn subscribe_pending(&self, email: &str, properties: Value) -> Result<Value, Error> {
+    /// Ask Mailchimp to send double opt-in confirmation without additional attributes.
+    pub async fn subscribe_pending(&self, email: &str) -> Result<Value, Error> {
+        self.subscribe_pending_with_attributes(email, json!({}))
+            .await
+    }
+
+    /// Request double opt-in with subscriber attributes.
+    pub async fn subscribe_pending_with_attributes(
+        &self,
+        email: &str,
+        properties: Value,
+    ) -> Result<Value, Error> {
         self.subscribe_pending_with_options(email, properties, json!({}))
             .await
     }
