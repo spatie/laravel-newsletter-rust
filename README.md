@@ -1,23 +1,30 @@
-# {{description}}
+<a href="https://spatie.be/open-source?utm_source=github&utm_medium=banner&utm_campaign=laravel-newsletter-rust">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://spatie.be/packages/header/laravel-newsletter/html/dark.webp">
+    <img alt="Logo for laravel-newsletter" src="https://spatie.be/packages/header/laravel-newsletter/html/light.webp">
+  </picture>
+</a>
 
-Registry publication is disabled while this package is under development.
+# Manage newsletters in Laravel Rust
 
-<!--delete-->
----
-Use this template to create a Laravel Rust package:
+[![Crates.io](https://img.shields.io/crates/v/spatie-laravel-newsletter.svg?style=flat-square)](https://crates.io/crates/spatie-laravel-newsletter)
+[![Tests](https://github.com/spatie/laravel-newsletter-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/spatie/laravel-newsletter-rust/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-brightgreen.svg?style=flat-square)](LICENSE.md)
 
-1. Press "Use this template" and create a repository named `laravel-<name>-rust`.
-2. Install [GitHub CLI](https://cli.github.com/), run `gh auth login` with repository Administration write access, and clone your new repository with its GitHub `origin` remote.
-3. Run `python3 configure.py` (Windows: `py -3 configure.py`) to replace the placeholders, configure GitHub settings and remove the template-only files. Use `--no-github` for offline/CI configuration.
-4. Have fun creating your package.
+This package provides an easy way to integrate subscriptions to email lists of various email services.
 
-Requires Python 3.11+ for configuration and [Rust](https://rustup.rs/) 1.99+ for the library. See [SKELETON.md](SKELETON.md) for template maintenance and non-interactive use. This template follows `spatie/package-skeleton-laravel` and `spatie/package-skeleton-rust`; there is no `spatie/package-template-laravel` repository.
+Currently this package supports:
 
----
-<!--/delete-->
-{{description}}
+- [Mailcoach](https://mailcoach.app) (built by us :-))
+- [Mailchimp](https://mailchimp.com)
+- [MailerLite](https://mailerlite.com)
+- [Brevo](https://brevo.com)
+
+Register its provider, configure your lists, and inject `Newsletter` into handlers or services. Custom drivers can implement the same contract. All built-in drivers use Laravel's HTTP client, including the [Mailcoach SDK](https://github.com/spatie/laravel-mailcoach-sdk-rust).
 
 ## Support us
+
+[<img src="https://spatie.be/github-ad-image/laravel-newsletter-rust.jpg" width="419px" />](https://spatie.be/github-ad-click/laravel-newsletter-rust)
 
 We invest a lot of resources into creating [best in class open source packages](https://spatie.be/open-source). You can support us by [buying one of our paid products](https://spatie.be/open-source/support-us).
 
@@ -25,41 +32,59 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.99+, `laravel-rust >=0.1.0, <1.0` and `spatie-laravel-package-tools >=0.1.5, <1.0` from crates.io. Use a path dependency during development:
+Requires Rust 1.99+ and Laravel Rust `>=0.1.0, <1.0`. Laravel and package-tools are required dependencies; database and frontend features are not enabled by this library.
 
-```toml
-[dependencies]
-{{crate_name}} = { path = "../{{repository}}" }
-laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false }
+```sh
+cargo add spatie-laravel-newsletter
 ```
 
-For another repository, use a Git dependency pinned to a reviewed commit. Registry publication is disabled with `publish = false`. No GitHub token is needed for the template's public dependencies. See [installation and setup](docs/installation-and-setup.md).
-
-## Usage
+Register the provider in `src/app.rs`:
 
 ```rust
-# #[tokio::main]
-# async fn main() {
-use laravel::{Application, config::Env};
-use {{crate_import}}::{Config, Service, service_provider};
-
-let app = Application::configure()
-    .replace_env(Env::default())
+# use laravel::Application;
+# fn main() {
+Application::configure()
     .with_providers(|providers| {
-        providers.add(service_provider());
-    })
-    .create();
-
-assert!(app.config().section::<Config>().enabled);
-assert!(app.resolve::<Service>().await.enabled);
+        providers.add(spatie_newsletter::service_provider());
+    });
 # }
 ```
 
-See the [usage guide](https://github.com/{{owner}}/{{repository}}/blob/main/docs/usage.md).
+Set `NEWSLETTER_DRIVER`, `NEWSLETTER_API_KEY`, and `NEWSLETTER_LIST_ID` in your application's `.env`. Mailcoach, the default driver, also needs `NEWSLETTER_ENDPOINT`. See [installation and setup](https://spatie.be/docs/laravel-newsletter-rust/v1/installation-and-setup) for credentials, named lists, and transport settings.
 
-The provider discovers its derived `Config` section before application configuration. Set `{{env_prefix}}_ENABLED=false` to disable the example service, or override individual fields with `config.section_mut::<Config>()` in `with_config`. Invalid environment values stop startup. Application service bindings still take precedence over the package singleton.
+## Usage
 
-The example runs inside an application's async runtime; rustdoc supplies a hidden Tokio entry point. Real applications can keep their normal environment loading instead of `replace_env(Env::default())`.
+```rust,no_run
+use laravel::container::Inject;
+use serde_json::json;
+use spatie_newsletter::Newsletter;
+
+pub async fn store(newsletter: Inject<Newsletter>) -> laravel::Result<()> {
+    newsletter.subscribe("rincewind@discworld.com", json!({
+        "first_name": "Rince",
+        "last_name": "Wind",
+    })).await?;
+
+    newsletter.list("authors")
+        .subscribe_or_update("nanny.ogg@discworld.com", json!({}))
+        .await?;
+
+    newsletter.unsubscribe("the.luggage@discworld.com").await?;
+    Ok(())
+}
+```
+
+The second argument contains Mailcoach attributes, Mailchimp merge fields, MailerLite fields, or Brevo attributes. Use `subscribe_with_options` and `subscribe_or_update_with_options` for additional API fields.
+
+`get_member` returns `Result<Option<serde_json::Value>, Error>`. `has_member` checks membership, while `is_subscribed` checks subscription state. Errors are returned directly rather than stored as shared mutable "last error" state. Never treat an API failure as proof that someone is absent.
+
+Deleting loses subscriber history. Prefer `unsubscribe` when you want to stop sending email. Brevo deletion is account-wide; MailerLite unsubscription without an explicit list is also account-wide. See [usage](https://spatie.be/docs/laravel-newsletter-rust/v1/usage) before using either operation.
+
+For extra operations, `newsletter.mailcoach()` exposes the Mailcoach SDK and `newsletter.api()` exposes the authenticated HTTP request template for the other services.
+
+## Documentation
+
+Read the [guide](https://spatie.be/docs/laravel-newsletter-rust/v1/introduction) and [API reference](https://docs.rs/spatie-laravel-newsletter).
 
 ## Testing
 
@@ -68,39 +93,25 @@ cargo test --locked --all-targets --all-features
 cargo test --locked --doc --all-features
 ```
 
-See [all quality checks](https://github.com/{{owner}}/{{repository}}/blob/main/docs/testing.md). Native Laravel tests send requests through a host route to verify defaults, configuration overrides and service replacements. The README and Markdown guides are tested by rustdoc, including setup on hidden `# ` lines.
+Tests fake HTTP for every driver, including failure responses, confirmation states, list isolation, and Laravel provider overrides. CI covers Linux, macOS, Windows, Rust 1.99.0, and the oldest and newest supported Laravel Rust. No service credentials are needed. See [testing](docs/testing.md).
 
 ## Changelog
 
-See [CHANGELOG.md](https://github.com/{{owner}}/{{repository}}/blob/main/CHANGELOG.md).
+Please see [CHANGELOG](CHANGELOG.md) for more information on what has changed recently.
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/{{owner}}/{{repository}}/blob/main/CONTRIBUTING.md) and the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/).
+Please see [CONTRIBUTING](CONTRIBUTING.md) for details.
 
-Using an AI coding agent? Load Apollo's [rust-best-practices skill](https://github.com/apollographql/skills/tree/main/skills/rust-best-practices) when writing or reviewing code in this package.
+## Security
 
-### Release setup
-
-Configuration automatically enables Discussions, disables Projects and Wiki, and creates the `release` environment without required reviewers, with administrator bypass disabled and exactly one custom deployment tag rule, `v*`. An active tag ruleset restricts creation, updates and deletion of `v*` tags to maintainers and admins. Existing protections are verified, never overwritten. Setup requires an authenticated GitHub CLI with Administration write access and organization approval where applicable. No token is stored in this repository.
-
-If setup was skipped or refused, authenticate and run `python3 scripts/setup-github.py`. Review conflicts at [environment settings](https://github.com/{{owner}}/{{repository}}/settings/environments); repository features are at [settings](https://github.com/{{owner}}/{{repository}}/settings). The command exits nonzero if setup remains incomplete, leaves the configured files in place, and prints the remaining steps:
-
-1. Review Cargo.toml and `cargo package --list`, and require [green CI](https://github.com/{{owner}}/{{repository}}/actions/workflows/ci.yml).
-2. Obtain explicit authorization for the first stable manual crates.io publication. If the manifest has `publish = false`, remove it only when authorized. Use a local crates.io token for this initial publication, not a GitHub Actions secret. Trusted publishing cannot create a new crate.
-3. After the crate exists, open [{{crate_name}} settings](https://crates.io/crates/{{crate_name}}/settings) and add a GitHub trusted publisher: owner `{{owner}}`, repository `{{repository}}`, workflow `release.yml`, environment `release`.
-
-The configurator never tags, pushes or publishes. Later authorized releases use the generated workflow and must be the next stable patch on `main`; major and minor releases are rejected. See [releasing](docs/releasing.md).
-
-## Security Vulnerabilities
-
-Report vulnerabilities privately using the instructions in [SECURITY.md](https://github.com/{{owner}}/{{repository}}/blob/main/SECURITY.md).
+If you discover any security-related issues, please email [security@spatie.be](mailto:security@spatie.be) instead of using the issue tracker.
 
 ## Credits
 
-- [{{author_name}}](https://github.com/{{author_username}})
-- [All contributors](https://github.com/{{owner}}/{{repository}}/graphs/contributors)
+- [Freek Van der Herten](https://github.com/freekmurze)
+- [All Contributors](https://github.com/spatie/laravel-newsletter-rust/graphs/contributors)
 
 ## License
 
-The MIT License (MIT). See [LICENSE.md](https://github.com/{{owner}}/{{repository}}/blob/main/LICENSE.md).
+The MIT License (MIT). Please see [License File](LICENSE.md) for more information.

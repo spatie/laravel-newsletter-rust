@@ -1,28 +1,35 @@
 [package]
-name = {{crate_name_quoted}}
+name = "spatie-laravel-newsletter"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-authors = [{{author_quoted}}]
-description = {{description_quoted}}
+authors = ["Freek Van der Herten <freek@spatie.be>"]
+description = "Manage newsletters in Laravel Rust"
 license = "MIT"
-repository = "https://github.com/{{owner}}/{{repository}}"
-documentation = "https://github.com/{{owner}}/{{repository}}/tree/main/docs"
+repository = "https://github.com/spatie/laravel-newsletter-rust"
+documentation = "https://spatie.be/docs/laravel-newsletter-rust/v1/introduction"
 readme = "README.md"
-keywords = ["spatie"]
-categories = ["development-tools"]
-publish = false
+keywords = ["spatie", "newsletter", "mailcoach", "mailchimp", "email"]
+categories = ["api-bindings", "web-programming::http-client"]
 include = ["/src/", "/tests/", "!/tests/**/__pycache__/**", "!/tests/**/*.pyc", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
 
 [lib]
-name = "{{crate_import}}"
+name = "spatie_newsletter"
 
 [dependencies]
 laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false }
 spatie-laravel-package-tools = ">=0.1.5, <1.0"
+spatie-laravel-mailcoach-sdk = ">=0.1.3, <1.0"
+async-trait = "0.1"
+serde_json = "1"
+thiserror = "2"
+md5 = "0.8"
+url = "2"
+tracing = "0.1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+laravel = { package = "laravel-rust", version = ">=0.1.0, <1.0", default-features = false, features = ["database-sqlite"] }
 
 [lints.rust]
 unsafe_code = "forbid"
