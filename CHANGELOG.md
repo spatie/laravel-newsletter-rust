@@ -2,6 +2,10 @@
 
 All notable changes to `spatie-laravel-newsletter` will be documented in this file.
 
+## 0.1.2 - 2026-12-07
+
+- Require serde_json 1.0.157 or later to address RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
+
 ## 0.1.1 - 2026-12-03
 
 - Subscribe, update, or request confirmation with only an email address.
