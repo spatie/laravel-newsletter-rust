@@ -2,6 +2,12 @@
 
 All notable changes to `spatie-laravel-newsletter` will be documented in this file.
 
+## 0.1.3 - Unreleased
+
+- Require Package Tools >=0.1.10, <1.0 to keep nested package providers distinct. `service_provider()` now returns `Package<Config>` instead of `Package`.
+- Require Laravel Rust >=0.3.0, <1.0 and test 0.3, 0.4 and the latest release.
+- Require Mailcoach SDK >=0.1.5, <1.0 so its default-enabled Laravel integration also uses a typed package provider.
+
 ## 0.1.2 - 2026-12-07
 
 - Require serde_json 1.0.157 or later to address RUSTSEC-2026-0649 and RUSTSEC-2026-0650.

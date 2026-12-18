@@ -36,7 +36,7 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.99+ and Laravel Rust `>=0.1.0, <1.0`.
+Requires Rust 1.99+, Laravel Rust `>=0.3.0, <1.0`, and Package Tools `>=0.1.10, <1.0`.
 
 ```sh
 cargo add spatie-laravel-newsletter

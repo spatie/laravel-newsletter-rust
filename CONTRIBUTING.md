@@ -20,7 +20,7 @@ cargo audit
 
 Set `RUSTFLAGS=-D warnings` and `RUSTDOCFLAGS=-D warnings` in CI. The SQLite feature is only needed to verify Laravel in the package archive; the library performs no database queries. Development tests enable SQLite without forcing it on consumers.
 
-CI covers stable Rust on Linux, macOS, and Windows, Rust 1.99.0, and Laravel Rust 0.1.0 and the newest release. Tests use HTTP fakes without service credentials.
+CI covers stable Rust on Linux, macOS, and Windows, Rust 1.99.0, and Laravel Rust 0.3, 0.4 and the newest release with Package Tools 0.1.10 or newer. Tests use HTTP fakes without service credentials.
 
 The build script adds executable setup to the README's Rust blocks for rustdoc, without showing that setup on GitHub. Those snippets run against the null driver; the HTTP integration suite checks provider requests. Guides are discovered recursively for doctests. Self-contained examples execute; examples requiring a configured application or remote service use `no_run` and compile only.
 

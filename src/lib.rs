@@ -274,8 +274,8 @@ impl Newsletter {
 }
 
 /// Register environment-backed defaults and a lazy, replaceable singleton.
-pub fn service_provider() -> Package {
-    Package::new("newsletter")
+pub fn service_provider() -> Package<Config> {
+    Package::<Config>::new("newsletter")
         .config(|config, env| {
             config.set(Config::from_env(env));
         })
