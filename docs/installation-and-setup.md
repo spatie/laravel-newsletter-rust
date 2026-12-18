@@ -3,7 +3,9 @@ title: Installation and setup
 weight: 3
 ---
 
-This package requires Rust 1.99+ and Laravel Rust `>=0.1.0, <1.0`.
+This package requires Rust 1.99+, Laravel Rust `>=0.3.0, <1.0`, and Package Tools `>=0.1.10, <1.0`.
+
+`service_provider()` returns `spatie_package_tools::Package<spatie_newsletter::Config>`. The package-owned marker keeps this provider distinct from other nested package providers.
 
 You can install this package using Cargo:
 
