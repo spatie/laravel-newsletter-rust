@@ -3108,7 +3108,7 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-newsletter"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "async-trait",
  "laravel-rust",
