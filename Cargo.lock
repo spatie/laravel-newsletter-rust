@@ -3093,9 +3093,9 @@ dependencies = [
 
 [[package]]
 name = "spatie-laravel-mailcoach-sdk"
-version = "0.1.5"
+version = "0.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "704991bef53c0355501f1687725a60f9770a2a8cfa77b4bcf7c7d016c8954620"
+checksum = "7ebd0f30e5ada7df1c1abdc6595136a0fff8385af808af1778d03a2aeab803e0"
 dependencies = [
  "laravel-rust",
  "reqwest",
